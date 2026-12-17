@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Word Forge — A Word Guessing Game</title>
+<style>
+  :root {
+    --bg1: #14161f;
+    --bg2: #241a24;
+    --panel: #1d2030;
+    --text: #f3ece2;
+    --muted: #9aa0b4;
+    --border: #3a3f55;
+    --correct: #2fa36b;
+    --present: #e0a526;
+    --absent: #3b3f4e;
+    --ember: #ff7a3d;
+    --key: #5a6078;
+  }
+  body.colorblind {
+    --correct: #f5793a;
+    --present: #85c0f9;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
+    color: var(--text);
+    background: radial-gradient(ellipse at bottom, #3a1e1a 0%, var(--bg2) 35%, var(--bg1) 80%);
+    background-attachment: fixed;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    user-select: none;
+  }
+
+  /* ---------- Header ---------- */
+  header {
+    width: 100%;
+    max-width: 560px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  header a.back { color: var(--muted); text-decoration: none; font-size: 14px; }
+  header a.back:hover { color: var(--ember); }
+  h1 {
+    margin: 0;
+    font-size: 30px;
+    letter-spacing: 4px;
+    font-weight: 800;
+    background: linear-gradient(180deg, #ffd29a, var(--ember) 60%, #c2361b);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 8px rgba(255, 122, 61, .45));
+  }
+  .icons button {
+    background: none; border: none; color: var(--text);
+    font-size: 20px; cursor: pointer; padding: 4px 6px; border-radius: 6px;
+  }
+  .icons button:hover { background: rgba(255,255,255,.08); }
+
+  /* ---------- Controls ---------- */
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;
+    margin: 12px 0 4px; padding: 0 10px;
+  }
+  .seg { display: flex; background: var(--panel); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+  .seg button {
+    background: none; border: none; color: var(--muted); padding: 7px 14px;
+    font-weight: 600; cursor: pointer; font-size: 14px;
+  }
+  .seg button.active { background: var(--ember); color: #1a0e08; }
+  .pill {
+    background: var(--panel); border: 1px solid var(--border); color: var(--text);
+    border-radius: 999px; padding: 7px 14px; font-weight: 600; cursor: pointer; font-size: 14px;
+  }
+  .pill:hover:not(:disabled) { border-color: var(--ember); }
+  .pill:disabled { opacity: .4; cursor: default; }
+
+  .info-bar { min-height: 22px; font-size: 14px; color: var(--muted); margin: 4px 0; text-align: center; }
+  .info-bar b { color: var(--ember); }
+
+  /* ---------- Board ---------- */
+  main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; }
+  #board { display: grid; gap: 6px; padding: 8px; }
+  .row { display: grid; gap: 6px; }
+  .tile {
+    width: 56px; height: 56px;
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 28px; font-weight: 800; text-transform: uppercase;
+    background: rgba(255,255,255,.02);
+    transition: transform .1s;
+  }
+  .tile.filled { border-color: #7a8098; animation: pop .1s; }
+  .tile.correct { background: var(--correct); border-color: var(--correct); box-shadow: 0 0 12px color-mix(in srgb, var(--correct) 60%, transparent); }
+  .tile.present { background: var(--present); border-color: var(--present); color: #1a1208; }
+  .tile.absent  { background: var(--absent);  border-color: var(--absent); color: #c9ccd8; }
+  .tile.hinted  { border-style: dashed; border-color: var(--ember); color: var(--ember); opacity: .75; }
+  .tile.flip { animation: flip .5s ease forwards; }
+  .tile.bounce { animation: bounce .5s ease; }
+  .row.shake { animation: shake .45s; }
+
+  @keyframes pop { 50% { transform: scale(1.12); } }
+  @keyframes flip { 0% { transform: rotateX(0); } 50% { transform: rotateX(90deg); } 100% { transform: rotateX(0); } }
+  @keyframes bounce { 0%,100% { transform: translateY(0); } 40% { transform: translateY(-18px); } 70% { transform: translateY(4px); } }
+  @keyframes shake {
+    10%,90% { transform: translateX(-2px); } 20%,80% { transform: translateX(4px); }
+    30%,50%,70% { transform: translateX(-7px); } 40%,60% { transform: translateX(7px); }
+  }
+
+  /* ---------- Keyboard ---------- */
+  #keyboard { width: 100%; max-width: 520px; padding: 8px 6px 16px; }
+  .krow { display: flex; justify-content: center; gap: 6px; margin-bottom: 7px; }
+  .key {
+    flex: 1; max-width: 44px; height: 54px;
+    border: none; border-radius: 6px;
+    background: var(--key); color: var(--text);
+    font-weight: 700; font-size: 15px; cursor: pointer; text-transform: uppercase;
+    transition: background .3s, transform .05s;
+  }
+  .key:active { transform: scale(.94); }
+  .key.wide { max-width: 68px; flex: 1.5; font-size: 12px; }
+  .key.correct { background: var(--correct); }
+  .key.present { background: var(--present); color: #1a1208; }
+  .key.absent  { background: #2a2d38; color: #707588; }
+
+  /* ---------- Toast ---------- */
+  #toasts { position: fixed; top: 80px; left: 50%; transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
+  .toast { background: var(--text); color: #111; padding: 10px 16px; border-radius: 8px; font-weight: 700; font-size: 14px; animation: fadein .15s; }
+  .toast.out { opacity: 0; transition: opacity .4s; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(-6px); } }
+
+  /* ---------- Modals ---------- */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(5,6,10,.7);
+    display: none; align-items: center; justify-content: center; z-index: 40; padding: 16px;
+  }
+  .overlay.open { display: flex; }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    max-width: 420px; width: 100%; padding: 22px 22px 18px; position: relative;
+    max-height: 90vh; overflow-y: auto; animation: rise .2s ease;
+    user-select: text;
+  }
+  @keyframes rise { from { transform: translateY(20px); opacity: 0; } }
+  .modal h2 { margin: 0 0 12px; font-size: 20px; letter-spacing: 1px; }
+  .modal .close { position: absolute; top: 10px; right: 12px; background: none; border: none; color: var(--muted); font-size: 22px; cursor: pointer; }
+  .modal p, .modal li { color: #d6d0c8; font-size: 14px; line-height: 1.5; }
+  .example { display: flex; gap: 4px; margin: 6px 0; }
+  .example .tile { width: 34px; height: 34px; font-size: 17px; }
+
+  .stats { display: flex; justify-content: space-around; text-align: center; margin-bottom: 14px; }
+  .stats div span { display: block; font-size: 28px; font-weight: 800; }
+  .stats div small { color: var(--muted); font-size: 11px; }
+  .dist { margin: 6px 0 4px; }
+  .dist .bar-row { display: flex; align-items: center; gap: 6px; margin: 3px 0; font-size: 13px; }
+  .dist .bar { background: var(--absent); padding: 2px 8px; text-align: right; font-weight: 700; min-width: 24px; border-radius: 3px; }
+  .dist .bar.hl { background: var(--correct); }
+
+  .result-word { font-size: 26px; font-weight: 800; letter-spacing: 6px; color: var(--ember); text-align: center; margin: 4px 0; }
+  .definition { background: rgba(255,255,255,.04); border-left: 3px solid var(--ember); padding: 8px 12px; border-radius: 6px; font-size: 14px; color: #d6d0c8; margin: 10px 0; min-height: 20px; }
+  .definition em { color: var(--muted); }
+  .btn-row { display: flex; gap: 10px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+  .btn { background: var(--ember); color: #1a0e08; border: none; border-radius: 8px; padding: 10px 18px; font-weight: 800; cursor: pointer; font-size: 15px; }
+  .btn.secondary { background: var(--key); color: var(--text); }
+  .countdown { text-align: center; color: var(--muted); font-size: 13px; margin-top: 8px; }
+
+  .setting { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .setting small { display: block; color: var(--muted); font-size: 12px; }
+  .switch { position: relative; width: 44px; height: 24px; flex-shrink: 0; }
+  .switch input { display: none; }
+  .switch span { position: absolute; inset: 0; background: var(--key); border-radius: 999px; cursor: pointer; transition: .2s; }
+  .switch span::after { content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px; background: white; border-radius: 50%; transition: .2s; }
+  .switch input:checked + span { background: var(--ember); }
+  .switch input:checked + span::after { transform: translateX(20px); }
+
+  #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 60; }
+
+  @media (max-width: 420px) {
+    .tile { width: 48px; height: 48px; font-size: 24px; }
+    h1 { font-size: 24px; letter-spacing: 3px; }
+    .key { height: 50px; font-size: 13px; }
+  }
+  @media (max-height: 700px) {
+    .tile { width: 44px; height: 44px; font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="fromscratch.html">← Back</a>
+  <h1>WORD FORGE</h1>
+  <div class="icons">
+    <button id="helpBtn" title="How to play">❔</button>
+    <button id="statsBtn" title="Statistics">📊</button>
+    <button id="settingsBtn" title="Settings">⚙️</button>
+  </div>
+</header>
+
+<div class="controls">
+  <div class="seg" id="modeSeg">
+    <button data-mode="daily" class="active">Daily</button>
+    <button data-mode="endless">Endless</button>
+  </div>
+  <div class="seg" id="lenSeg">
+    <button data-len="4">4</button>
+    <button data-len="5" class="active">5</button>
+    <button data-len="6">6</button>
+  </div>
+  <button class="pill" id="hintBtn" title="Reveal one letter (once per game)">💡 Hint</button>
+</div>
+<div class="info-bar" id="infoBar"></div>
+
+<main>
+  <div id="board"></div>
+</main>
+
+<div id="keyboard"></div>
+<div id="toasts"></div>
+<canvas id="confetti"></canvas>
+
+<!-- How to play -->
+<div class="overlay" id="helpModal">
+  <div class="modal">
+    <button class="close">✕</button>
+    <h2>How to Play</h2>
+    <p>Guess the hidden word. You get one more guess than the word has letters (4 → 5 tries, 5 → 6, 6 → 7).</p>
+    <p>After each guess, the tiles heat up to show how close you were:</p>
+    <div class="example"><div class="tile correct">F</div><div class="tile">L</div><div class="tile">A</div><div class="tile">M</div><div class="tile">E</div></div>
+    <p><b>F</b> is in the word and in the right spot.</p>
+    <div class="example"><div class="tile">S</div><div class="tile present">P</div><div class="tile">A</div><div class="tile">R</div><div class="tile">K</div></div>
+    <p><b>P</b> is in the word but in the wrong spot.</p>
+    <div class="example"><div class="tile">E</div><div class="tile">M</div><div class="tile">B</div><div class="tile absent">E</div><div class="tile">R</div></div>
+    <p>The second <b>E</b> is not in the word any more times.</p>
+    <p><b>Forge features:</b></p>
+    <ul>
+      <li><b>Daily</b> – one puzzle per day per word length, the same for everyone.</li>
+      <li><b>Endless</b> – play as many as you like and build a streak 🔥.</li>
+      <li><b>4 / 5 / 6</b> – choose your word length.</li>
+      <li><b>💡 Hint</b> – reveals one letter, once per game (shows up in your shared result).</li>
+      <li>When the game ends you'll see the word's <b>definition</b>, so you learn something too.</li>
+    </ul>
+  </div>
+</div>
+
+<!-- Stats / end of game -->
+<div class="overlay" id="statsModal">
+  <div class="modal">
+    <button class="close">✕</button>
+    <div id="resultArea"></div>
+    <h2 id="statsTitle">Statistics</h2>
+    <div class="stats">
+      <div><span id="stPlayed">0</span><small>Played</small></div>
+      <div><span id="stWin">0</span><small>Win %</small></div>
+      <div><span id="stStreak">0</span><small>Streak</small></div>
+      <div><span id="stMax">0</span><small>Best Streak</small></div>
+    </div>
+    <h2 style="font-size:16px">Guess Distribution</h2>
+    <div class="dist" id="dist"></div>
+    <div class="btn-row" id="endButtons"></div>
+    <div class="countdown" id="countdown"></div>
+  </div>
+</div>
+
+<!-- Settings -->
+<div class="overlay" id="settingsModal">
+  <div class="modal">
+    <button class="close">✕</button>
+    <h2>Settings</h2>
+    <div class="setting">
+      <div>Hard Mode<small>Revealed hints must be used in later guesses</small></div>
+      <label class="switch"><input type="checkbox" id="hardToggle"><span></span></label>
+    </div>
+    <div class="setting">
+      <div>High Contrast<small>Colorblind-friendly orange &amp; blue</small></div>
+      <label class="switch"><input type="checkbox" id="cbToggle"><span></span></label>
+    </div>
+    <div class="setting">
+      <div>Strict Word Check<small>Look up unknown guesses in an online dictionary</small></div>
+      <label class="switch"><input type="checkbox" id="strictToggle"><span></span></label>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   WORD LISTS (possible answers)
+   Any guess in these lists is always accepted. Other guesses
+   are checked against a free online dictionary.
+   ========================================================= */
+const WORDS = {
+  4: `bake bark bear bell bird blue boat bold bone book cake calm card cave chip city clay coal coin cold
+      cook corn crab dark dawn deer desk dice dock dove drum duck dusk echo edge epic fair farm fern fire
+      fish flag foam fold frog gate gift glow goat gold golf hail hand harp hawk heat herb hike hill home
+      hope horn iris iron jazz jump kite knot lake lamp leaf lime lion moon mint mist moss nest note oath
+      oven palm park pear pine plum pond rain reef ring road rock rose ruby sail salt sand seed ship snow
+      soap song star swan tide tree tune vase vine wave wind wolf wood yarn zero zoom`,
+  5: `apple brave crane dance eagle flame grape house ivory jolly knife lemon mango night ocean piano queen
+      river stone tiger unity vivid whale youth zebra adore blaze charm dream frost globe honey jewel karma
+      lunar magic noble orbit pearl quilt robin solar toast urban vapor wheat yacht amber beach cabin daisy
+      ember fairy giant heart igloo joker koala laser maple nerve olive plant quest raven sugar torch venom
+      witch yield zesty actor alarm album alert alien alive angel apron arena armor arrow badge baker basil
+      berry bison blend bloom board brick broom brush candy cargo chalk chess chief cider cliff clock cloud
+      coral crown crust curve delta depth diary eager earth elbow fable feast fence field flock flute focus
+      forge fresh fruit ghost glove grain grass guard guide habit haven hound humor index juice knack label
+      lever light llama lodge lucky march medal metal motor mount music nacho novel nurse oasis opera otter
+      paint panda party pasta petal pilot pixel pizza plaza plume polar pouch prism pulse quiet radar ranch
+      ridge roast royal salad scale scarf scout shade shark shell shine skate slope smile snake spark spice
+      spoon sport squid stage storm sunny swamp sweet table tempo thorn tower trail train tulip vault verse
+      video villa voice wagon waltz water world wrist yeast`,
+  6: `anchor animal autumn banana basket beacon bridge bright bubble butter button camera candle canyon
+      carpet castle cheese cherry circle clever cookie copper cosmic cotton crayon dragon effort engine
+      falcon family finger flower forest frozen galaxy garden ginger golden guitar hammer harbor helmet
+      hollow insect island jacket jungle kettle ladder lagoon legend lizard magnet marble meadow mirror
+      monkey museum needle number orange oyster palace parrot pencil pepper planet pocket potato puzzle
+      rabbit rocket saddle salmon school shadow silver spider spirit summer sunset temple ticket timber
+      tomato travel turtle velvet violet voyage walnut window winter wizard yellow zipper`
+};
+for (const n in WORDS) WORDS[n] = WORDS[n].trim().split(/\s+/);
+
+/* =========================================================
+   STATE
+   ========================================================= */
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem("wf-" + k)) ?? d; } catch { return d; } },
+  set(k, v) { localStorage.setItem("wf-" + k, JSON.stringify(v)); }
+};
+
+let settings = store.get("settings", { hard: false, colorblind: false, strict: true });
+let mode = store.get("mode", "daily");
+let len = store.get("len", 5);
+let game;          // current game
+let busy = false;  // true while tiles are animating
+const validCache = {};
+
+const $ = s => document.querySelector(s);
+const boardEl = $("#board");
+
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
+
+// Simple string hash -> number, so the daily word is the same for everyone
+function hash(str) {
+  let h = 2166136261;
+  for (const c of str) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return Math.abs(h);
+}
+
+function pickWord() {
+  const list = WORDS[len];
+  if (mode === "daily") return list[hash("forge-" + todayKey() + "-" + len) % list.length];
+  let w;
+  const last = store.get("lastEndless" + len, "");
+  do { w = list[Math.floor(Math.random() * list.length)]; } while (w === last && list.length > 1);
+  store.set("lastEndless" + len, w);
+  return w;
+}
+
+function newGame(forceNew = false) {
+  const saveKey = mode === "daily" ? `daily-${len}-${todayKey()}` : `endless-${len}`;
+  let saved = forceNew ? null : store.get(saveKey, null);
+  if (saved && mode === "endless" && saved.status !== "playing") saved = null;
+  game = saved || {
+    answer: pickWord(), guesses: [], current: "", status: "playing",
+    hint: null, saveKey
+  };
+  game.saveKey = saveKey;
+  game.current = "";
+  buildBoard();
+  buildKeyboard();
+  // redraw past guesses without animation
+  game.guesses.forEach((g, r) => paintRow(r, g, false));
+  if (game.hint) showHintTile();
+  updateInfo();
+  save();
+  if (game.status !== "playing") setTimeout(() => openStats(true), 300);
+}
+
+function save() { store.set(game.saveKey, game); }
+
+/* =========================================================
+   BOARD + KEYBOARD
+   ========================================================= */
+const maxRows = () => len + 1;
+
+function buildBoard() {
+  boardEl.innerHTML = "";
+  for (let r = 0; r < maxRows(); r++) {
+    const row = document.createElement("div");
+    row.className = "row";
+    row.style.gridTemplateColumns = `repeat(${len}, auto)`;
+    for (let c = 0; c < len; c++) {
+      const t = document.createElement("div");
+      t.className = "tile";
+      row.appendChild(t);
+    }
+    boardEl.appendChild(row);
+  }
+}
+
+const KEY_ROWS = ["qwertyuiop", "asdfghjkl", "+zxcvbnm-"];
+function buildKeyboard() {
+  const kb = $("#keyboard");
+  kb.innerHTML = "";
+  KEY_ROWS.forEach(r => {
+    const row = document.createElement("div");
+    row.className = "krow";
+    for (const ch of r) {
+      const b = document.createElement("button");
+      b.className = "key";
+      if (ch === "+") { b.textContent = "Enter"; b.dataset.key = "Enter"; b.classList.add("wide"); }
+      else if (ch === "-") { b.textContent = "⌫"; b.dataset.key = "Backspace"; b.classList.add("wide"); }
+      else { b.textContent = ch; b.dataset.key = ch; }
+      b.addEventListener("click", () => { handleKey(b.dataset.key); b.blur(); });
+      row.appendChild(b);
+    }
+    kb.appendChild(row);
+  });
+}
+
+function rowEl(r) { return boardEl.children[r]; }
+
+function drawCurrent() {
+  const row = rowEl(game.guesses.length);
+  if (!row) return;
+  [...row.children].forEach((t, i) => {
+    const ch = game.current[i] || "";
+    t.textContent = ch;
+    t.classList.toggle("filled", !!ch);
+    t.classList.remove("hinted");
+  });
+  if (game.hint && !game.current) showHintTile();
+}
+
+function showHintTile() {
+  if (game.status !== "playing") return;
+  const row = rowEl(game.guesses.length);
+  if (!row || game.current) return;
+  const t = row.children[game.hint.pos];
+  t.textContent = game.hint.letter;
+  t.classList.add("hinted");
+}
+
+/* =========================================================
+   SCORING (handles repeated letters correctly)
+   ========================================================= */
+function score(guess, answer) {
+  const res = Array(guess.length).fill("absent");
+  const counts = {};
+  for (let i = 0; i < answer.length; i++) {
+    if (guess[i] === answer[i]) res[i] = "correct";
+    else counts[answer[i]] = (counts[answer[i]] || 0) + 1;
+  }
+  for (let i = 0; i < guess.length; i++) {
+    if (res[i] !== "correct" && counts[guess[i]] > 0) { res[i] = "present"; counts[guess[i]]--; }
+  }
+  return res;
+}
+
+const RANK = { absent: 1, present: 2, correct: 3 };
+function colorKey(letter, state) {
+  const k = document.querySelector(`.key[data-key="${letter}"]`);
+  if (!k) return;
+  const cur = ["correct", "present", "absent"].find(c => k.classList.contains(c));
+  if (!cur || RANK[state] > RANK[cur]) {
+    k.classList.remove("correct", "present", "absent");
+    k.classList.add(state);
+  }
+}
+
+function paintRow(r, guess, animate) {
+  const res = score(guess, game.answer);
+  const tiles = [...rowEl(r).children];
+  return new Promise(resolve => {
+    tiles.forEach((t, i) => {
+      t.textContent = guess[i];
+      t.classList.remove("hinted");
+      if (!animate) { t.classList.add(res[i]); colorKey(guess[i], res[i]); return; }
+      setTimeout(() => {
+        t.classList.add("flip");
+        setTimeout(() => { t.classList.add(res[i]); }, 250);
+      }, i * 280);
+    });
+    if (!animate) return resolve(res);
+    setTimeout(() => {
+      guess.split("").forEach((ch, i) => colorKey(ch, res[i]));
+      resolve(res);
+    }, len * 280 + 300);
+  });
+}
+
+/* =========================================================
+   INPUT
+   ========================================================= */
+function handleKey(key) {
+  if (busy || game.status !== "playing" || document.querySelector(".overlay.open")) return;
+  if (key === "Enter") return submit();
+  if (key === "Backspace") { game.current = game.current.slice(0, -1); return drawCurrent(); }
+  if (/^[a-z]$/i.test(key) && game.current.length < len) {
+    game.current += key.toLowerCase();
+    drawCurrent();
+  }
+}
+
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "Escape") return closeModals();
+  handleKey(e.key);
+});
+
+async function isValidWord(w) {
+  if (WORDS[w.length].includes(w)) return true;
+  if (!settings.strict) return true;
+  if (w in validCache) return validCache[w];
+  try {
+    const res = await fetch("https://api.dictionaryapi.dev/api/v2/entries/en/" + w);
+    validCache[w] = res.ok;
+  } catch {
+    validCache[w] = true; // offline: don't punish the player
+  }
+  return validCache[w];
+}
+
+function hardModeProblem(guess) {
+  if (!settings.hard) return null;
+  for (const prev of game.guesses) {
+    const res = score(prev, game.answer);
+    for (let i = 0; i < len; i++) {
+      if (res[i] === "correct" && guess[i] !== prev[i])
+        return `Letter ${i + 1} must be ${prev[i].toUpperCase()}`;
+    }
+    for (let i = 0; i < len; i++) {
+      if (res[i] === "present") {
+        const need = prev.split("").filter((c, j) => c === prev[i] && res[j] !== "absent").length;
+        const have = guess.split("").filter(c => c === prev[i]).length;
+        if (have < need) return `Guess must contain ${prev[i].toUpperCase()}`;
+      }
+    }
+  }
+  return null;
+}
+
+async function submit() {
+  const guess = game.current;
+  const row = rowEl(game.guesses.length);
+  if (guess.length < len) return shake(row, "Not enough letters");
+  const problem = hardModeProblem(guess);
+  if (problem) return shake(row, problem);
+  busy = true;
+  const ok = await isValidWord(guess);
+  if (!ok) { busy = false; return shake(row, "Not in word list"); }
+
+  game.guesses.push(guess);
+  game.current = "";
+  save();
+  const res = await paintRow(game.guesses.length - 1, guess, true);
+  busy = false;
+
+  if (res.every(s => s === "correct")) {
+    game.status = "won";
+    [...row.children].forEach((t, i) => setTimeout(() => t.classList.add("bounce"), i * 90));
+    const praise = ["Legendary!", "Masterful!", "Brilliant!", "Great!", "Nice!", "Phew!", "Just in time!"];
+    toast(praise[Math.min(game.guesses.length - 1, praise.length - 1)]);
+    confetti();
+    finishGame(true);
+  } else if (game.guesses.length >= maxRows()) {
+    game.status = "lost";
+    toast(game.answer.toUpperCase(), 2500);
+    finishGame(false);
+  } else {
+    if (game.hint) showHintTile();
+    updateInfo();
+  }
+}
+
+function shake(row, msg) {
+  toast(msg);
+  row.classList.remove("shake");
+  void row.offsetWidth;
+  row.classList.add("shake");
+}
+
+/* =========================================================
+   HINT
+   ========================================================= */
+$("#hintBtn").addEventListener("click", () => {
+  if (game.status !== "playing" || game.hint || busy) return;
+  // pick a position the player hasn't solved yet
+  const solved = new Set();
+  game.guesses.forEach(g => score(g, game.answer).forEach((s, i) => s === "correct" && solved.add(i)));
+  const open = [...Array(len).keys()].filter(i => !solved.has(i));
+  if (!open.length) return toast("You don't need a hint!");
+  const pos = open[Math.floor(Math.random() * open.length)];
+  game.hint = { pos, letter: game.answer[pos] };
+  save();
+  toast(`Letter ${pos + 1} is ${game.hint.letter.toUpperCase()}`, 2000);
+  drawCurrent();
+  showHintTile();
+  updateInfo();
+});
+
+/* =========================================================
+   END OF GAME + STATS
+   ========================================================= */
+function statsKey() { return `stats-${mode}-${len}`; }
+function getStats() {
+  return store.get(statsKey(), { played: 0, wins: 0, streak: 0, max: 0, dist: Array(maxRows()).fill(0), lastDay: null });
+}
+
+function finishGame(won) {
+  save();
+  const s = getStats();
+  s.played++;
+  if (won) {
+    s.wins++; s.streak++; s.max = Math.max(s.max, s.streak);
+    s.dist[game.guesses.length - 1]++;
+  } else s.streak = 0;
+  store.set(statsKey(), s);
+  updateInfo();
+  setTimeout(() => openStats(true), won ? 1800 : 2200);
+}
+
+function shareText() {
+  const emoji = { correct: "🟩", present: "🟨", absent: "⬛" };
+  if (settings.colorblind) { emoji.correct = "🟧"; emoji.present = "🟦"; }
+  const tries = game.status === "won" ? game.guesses.length : "X";
+  const title = mode === "daily" ? `Word Forge ${todayKey()}` : "Word Forge Endless";
+  let txt = `${title} (${len} letters) ${tries}/${maxRows()}${settings.hard ? "*" : ""}${game.hint ? " 💡" : ""}\n`;
+  txt += game.guesses.map(g => score(g, game.answer).map(s => emoji[s]).join("")).join("\n");
+  return txt;
+}
+
+async function loadDefinition(word, el) {
+  el.innerHTML = "<em>Looking up the definition…</em>";
+  try {
+    const res = await fetch("https://api.dictionaryapi.dev/api/v2/entries/en/" + word);
+    if (!res.ok) throw 0;
+    const data = await res.json();
+    const m = data[0].meanings[0];
+    el.innerHTML = `<em>${m.partOfSpeech}</em> — ${m.definitions[0].definition}`;
+  } catch {
+    el.innerHTML = "<em>Definition unavailable offline.</em>";
+  }
+}
+
+let countdownTimer;
+function openStats(endOfGame = false) {
+  const s = getStats();
+  $("#stPlayed").textContent = s.played;
+  $("#stWin").textContent = s.played ? Math.round(s.wins / s.played * 100) : 0;
+  $("#stStreak").textContent = s.streak;
+  $("#stMax").textContent = s.max;
+  $("#statsTitle").textContent = `Statistics · ${mode === "daily" ? "Daily" : "Endless"} · ${len} letters`;
+
+  const max = Math.max(1, ...s.dist);
+  $("#dist").innerHTML = s.dist.map((n, i) => {
+    const hl = game.status === "won" && game.guesses.length === i + 1 ? "hl" : "";
+    return `<div class="bar-row"><span>${i + 1}</span><div class="bar ${hl}" style="width:${Math.max(7, n / max * 100)}%">${n}</div></div>`;
+  }).join("");
+
+  const area = $("#resultArea");
+  const btns = $("#endButtons");
+  area.innerHTML = ""; btns.innerHTML = ""; $("#countdown").textContent = "";
+  clearInterval(countdownTimer);
+
+  if (game.status !== "playing") {
+    area.innerHTML = `<h2>${game.status === "won" ? "🔥 You forged it!" : "💨 The fire went out"}</h2>
+      <div class="result-word">${game.answer.toUpperCase()}</div>
+      <div class="definition" id="def"></div>`;
+    loadDefinition(game.answer, $("#def"));
+
+    const share = document.createElement("button");
+    share.className = "btn"; share.textContent = "Share 📋";
+    share.onclick = () => {
+      navigator.clipboard.writeText(shareText()).then(() => toast("Copied to clipboard!"), () => toast("Couldn't copy"));
+    };
+    btns.appendChild(share);
+
+    if (mode === "endless") {
+      const again = document.createElement("button");
+      again.className = "btn secondary"; again.textContent = "Next Word ➜";
+      again.onclick = () => { closeModals(); newGame(true); };
+      btns.appendChild(again);
+    } else {
+      const tick = () => {
+        const now = new Date(), mid = new Date(now); mid.setHours(24, 0, 0, 0);
+        const d = Math.floor((mid - now) / 1000);
+        const p = n => String(n).padStart(2, "0");
+        $("#countdown").textContent = `Next daily word in ${p(Math.floor(d / 3600))}:${p(Math.floor(d % 3600 / 60))}:${p(d % 60)}  ·  Try Endless mode meanwhile!`;
+      };
+      tick(); countdownTimer = setInterval(tick, 1000);
+    }
+  }
+  openModal("statsModal");
+}
+
+/* =========================================================
+   UI HELPERS
+   ========================================================= */
+function updateInfo() {
+  const s = getStats();
+  const left = maxRows() - game.guesses.length;
+  let txt = mode === "daily" ? `Daily puzzle · ${len} letters` : `Endless · streak <b>${s.streak} 🔥</b>`;
+  if (game.status === "playing") txt += ` · ${left} ${left === 1 ? "try" : "tries"} left`;
+  if (settings.hard) txt += " · <b>Hard</b>";
+  $("#infoBar").innerHTML = txt;
+  $("#hintBtn").disabled = game.status !== "playing" || !!game.hint;
+}
+
+function toast(msg, ms = 1200) {
+  const t = document.createElement("div");
+  t.className = "toast"; t.textContent = msg;
+  $("#toasts").appendChild(t);
+  setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 400); }, ms);
+}
+
+function openModal(id) { closeModals(); $("#" + id).classList.add("open"); }
+function closeModals() { document.querySelectorAll(".overlay").forEach(o => o.classList.remove("open")); clearInterval(countdownTimer); }
+document.querySelectorAll(".overlay").forEach(o => {
+  o.addEventListener("click", e => { if (e.target === o || e.target.classList.contains("close")) closeModals(); });
+});
+
+$("#helpBtn").onclick = () => openModal("helpModal");
+$("#statsBtn").onclick = () => openStats(game.status !== "playing");
+$("#settingsBtn").onclick = () => openModal("settingsModal");
+
+function setActive(segId, attr, val) {
+  document.querySelectorAll(`#${segId} button`).forEach(b => b.classList.toggle("active", b.dataset[attr] == val));
+}
+document.querySelectorAll("#modeSeg button").forEach(b => b.onclick = () => {
+  if (busy) return;
+  mode = b.dataset.mode; store.set("mode", mode); setActive("modeSeg", "mode", mode); newGame(); b.blur();
+});
+document.querySelectorAll("#lenSeg button").forEach(b => b.onclick = () => {
+  if (busy) return;
+  len = +b.dataset.len; store.set("len", len); setActive("lenSeg", "len", len); newGame(); b.blur();
+});
+
+// Settings toggles
+const hardT = $("#hardToggle"), cbT = $("#cbToggle"), strictT = $("#strictToggle");
+hardT.checked = settings.hard; cbT.checked = settings.colorblind; strictT.checked = settings.strict;
+document.body.classList.toggle("colorblind", settings.colorblind);
+hardT.onchange = () => {
+  if (game.guesses.length && game.status === "playing") {
+    hardT.checked = settings.hard;
+    return toast("Hard mode can only change at the start of a game");
+  }
+  settings.hard = hardT.checked; store.set("settings", settings); updateInfo();
+};
+cbT.onchange = () => { settings.colorblind = cbT.checked; store.set("settings", settings); document.body.classList.toggle("colorblind", settings.colorblind); };
+strictT.onchange = () => { settings.strict = strictT.checked; store.set("settings", settings); };
+
+/* =========================================================
+   CONFETTI (ember sparks)
+   ========================================================= */
+function confetti() {
+  const c = $("#confetti"), ctx = c.getContext("2d");
+  c.width = innerWidth; c.height = innerHeight;
+  const colors = ["#ff7a3d", "#ffd29a", "#2fa36b", "#e0a526", "#ffffff", "#c2361b"];
+  const parts = Array.from({ length: 160 }, () => ({
+    x: innerWidth / 2, y: innerHeight / 2.5,
+    vx: (Math.random() - .5) * 14, vy: Math.random() * -14 - 3,
+    s: Math.random() * 6 + 3, r: Math.random() * 6, vr: (Math.random() - .5) * .3,
+    col: colors[Math.floor(Math.random() * colors.length)]
+  }));
+  let frame = 0;
+  (function draw() {
+    ctx.clearRect(0, 0, c.width, c.height);
+    parts.forEach(p => {
+      p.x += p.vx; p.y += p.vy; p.vy += .35; p.vx *= .99; p.r += p.vr;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r);
+      ctx.fillStyle = p.col; ctx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * .6);
+      ctx.restore();
+    });
+    if (++frame < 150) requestAnimationFrame(draw); else ctx.clearRect(0, 0, c.width, c.height);
+  })();
+}
+
+/* =========================================================
+   START
+   ========================================================= */
+setActive("modeSeg", "mode", mode);
+setActive("lenSeg", "len", len);
+newGame();
+if (!store.get("seenHelp", false)) { store.set("seenHelp", true); openModal("helpModal"); }
+</script>
+</body>
+</html>
